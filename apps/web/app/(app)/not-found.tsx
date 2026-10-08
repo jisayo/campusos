@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from "next/link";
 
 export default function NotFound() {
   return (
@@ -7,7 +7,10 @@ export default function NotFound() {
       <p className="text-muted mb-6">
         This page doesn't exist, or you don't have access to it.
       </p>
-      <Link href="/dashboard" className="text-gold hover:text-gold-bright text-sm">
+      <Link
+        href="/dashboard"
+        className="text-gold hover:text-gold-bright text-sm"
+      >
         ← Back to dashboard
       </Link>
     </div>
