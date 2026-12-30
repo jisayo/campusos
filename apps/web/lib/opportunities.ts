@@ -16,26 +16,34 @@ export interface Opportunity {
 
 /** Global opportunities — safe to show to anyone, logged in or not. */
 export async function getGlobalOpportunities(): Promise<Opportunity[]> {
-  const res = await db.query(
-    `select id, category, title, organization, description, deadline
-     from opportunities
-     where university_id is null
-     order by deadline asc nulls last`
-  );
-  return res.rows.map(toOpportunity(true));
+  try {
+    const res = await db.query(
+      `select id, category, title, organization, description, deadline
+       from opportunities
+       where university_id is null
+       order by deadline asc nulls last`
+    );
+    return res.rows.map(toOpportunity(true));
+  } catch {
+    return [];
+  }
 }
 
 /** University-specific opportunities — only shown to logged-in users
  * belonging to that university. */
 export async function getUniversityOpportunities(universityId: string): Promise<Opportunity[]> {
-  const res = await db.query(
-    `select id, category, title, organization, description, deadline
-     from opportunities
-     where university_id = $1
-     order by deadline asc nulls last`,
-    [universityId]
-  );
-  return res.rows.map(toOpportunity(false));
+  try {
+    const res = await db.query(
+      `select id, category, title, organization, description, deadline
+       from opportunities
+       where university_id = $1
+       order by deadline asc nulls last`,
+      [universityId]
+    );
+    return res.rows.map(toOpportunity(false));
+  } catch {
+    return [];
+  }
 }
 
 export interface OpportunityDetail extends Opportunity {

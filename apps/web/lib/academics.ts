@@ -11,26 +11,32 @@ export interface MyCourse {
   description: string | null;
   term: string;
   enrollmentStatus: string;
+  creditUnits?: number;
 }
 
 /** Courses the given user is currently enrolled in, most recent term first. */
 export async function getMyCourses(userId: string): Promise<MyCourse[]> {
-  const res = await db.query(
-    `select c.id, c.code, c.title, c.description, e.term, e.status as enrollment_status
-     from enrollments e
-     join courses c on c.id = e.course_id
-     where e.user_id = $1 and e.status in ('registered', 'active')
-     order by e.term desc, c.code asc`,
-    [userId]
-  );
-  return res.rows.map((r) => ({
-    id: r.id,
-    code: r.code,
-    title: r.title,
-    description: r.description,
-    term: r.term,
-    enrollmentStatus: r.enrollment_status,
-  }));
+  try {
+    const res = await db.query(
+      `select c.id, c.code, c.title, c.description, c.credit_units, e.term, e.status as enrollment_status
+       from enrollments e
+       join courses c on c.id = e.course_id
+       where e.user_id = $1 and e.status in ('registered', 'active')
+       order by e.term desc, c.code asc`,
+      [userId]
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      title: r.title,
+      description: r.description,
+      term: r.term,
+      enrollmentStatus: r.enrollment_status,
+      creditUnits: r.credit_units ?? 3,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 export interface CourseDetail {
@@ -101,32 +107,36 @@ const GRADE_POINTS: Record<string, number> = { A: 5, B: 4, C: 3, D: 2, E: 1, F: 
  * Ungraded/in-progress courses are excluded from both calculations —
  * only courses with a recorded letter grade count. */
 export async function getGpaSummary(userId: string, currentTerm: string): Promise<GpaSummary> {
-  const res = await db.query(
-    `select e.term, e.grade, c.credit_units
-     from enrollments e
-     join courses c on c.id = e.course_id
-     where e.user_id = $1 and e.grade is not null`,
-    [userId]
-  );
+  try {
+    const res = await db.query(
+      `select e.term, e.grade, c.credit_units
+       from enrollments e
+       join courses c on c.id = e.course_id
+       where e.user_id = $1 and e.grade is not null`,
+      [userId]
+    );
 
-  let gpaPoints = 0, gpaCredits = 0, cgpaPoints = 0, cgpaCredits = 0;
-  for (const row of res.rows) {
-    const points = GRADE_POINTS[row.grade as string];
-    if (points === undefined) continue;
-    const credits = row.credit_units as number;
-    cgpaPoints += points * credits;
-    cgpaCredits += credits;
-    if (row.term === currentTerm) {
-      gpaPoints += points * credits;
-      gpaCredits += credits;
+    let gpaPoints = 0, gpaCredits = 0, cgpaPoints = 0, cgpaCredits = 0;
+    for (const row of res.rows) {
+      const points = GRADE_POINTS[row.grade as string];
+      if (points === undefined) continue;
+      const credits = row.credit_units as number;
+      cgpaPoints += points * credits;
+      cgpaCredits += credits;
+      if (row.term === currentTerm) {
+        gpaPoints += points * credits;
+        gpaCredits += credits;
+      }
     }
-  }
 
-  return {
-    gpa: gpaCredits > 0 ? round2(gpaPoints / gpaCredits) : null,
-    cgpa: cgpaCredits > 0 ? round2(cgpaPoints / cgpaCredits) : null,
-    totalCredits: cgpaCredits,
-  };
+    return {
+      gpa: gpaCredits > 0 ? round2(gpaPoints / gpaCredits) : null,
+      cgpa: cgpaCredits > 0 ? round2(cgpaPoints / cgpaCredits) : null,
+      totalCredits: cgpaCredits,
+    };
+  } catch {
+    return { gpa: null, cgpa: null, totalCredits: 0 };
+  }
 }
 
 function round2(n: number) {
