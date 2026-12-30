@@ -10,29 +10,28 @@ import {
 export default async function ConversationPage({
   params,
 }: {
-  params: { conversationId: string };
+  params: Promise<{ conversationId: string }>;
 }) {
   const ctx = await getAuthContext();
   if (!ctx) redirect("/auth/login");
 
-  const allowed = await isParticipant(params.conversationId, ctx.userId);
+  const { conversationId } = await params;
+
+  const allowed = await isParticipant(conversationId, ctx.userId);
   if (!allowed) notFound();
 
-  const messages = await getMessages(params.conversationId);
+  const messages = await getMessages(conversationId);
 
   async function handleSend(formData: FormData) {
     "use server";
     const authCtx = await getAuthContext();
     if (!authCtx) redirect("/auth/login");
-    const isAllowed = await isParticipant(
-      params.conversationId,
-      authCtx.userId,
-    );
+    const isAllowed = await isParticipant(conversationId, authCtx.userId);
     if (!isAllowed) notFound();
     const body = formData.get("body");
     if (typeof body !== "string" || !body.trim()) return;
-    await sendMessage(params.conversationId, authCtx.userId, body);
-    revalidatePath("/messages/" + params.conversationId);
+    await sendMessage(conversationId, authCtx.userId, body);
+    revalidatePath("/messages/" + conversationId);
   }
 
   return (
